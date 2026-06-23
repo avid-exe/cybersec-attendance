@@ -27,15 +27,29 @@
          
 
 
-<audio id="bgMusic" loop>
-    <source src="{{ url_for('static', filename='love.mp3') }}" type="audio/mpeg">
-</audio>
+<audio id="bgMusic"></audio>
 
 <script>
-const music = document.getElementById('bgMusic');
+const tracks = [
+    "{{ url_for('static', filename='choseme.mp3') }}",
+    "{{ url_for('static', filename='goagain.mp3') }}",
+    "{{ url_for('static', filename='muzz.mp3') }}",
+    "{{ url_for('static', filename='shoki.mp3') }}"
+];
+let trackIndex = 0;
+const player = document.getElementById('bgMusic');
 
-document.addEventListener('click', function () {
-    music.play();
+function playNext() {
+    player.src = tracks[trackIndex];
+    player.play();
+    trackIndex = (trackIndex + 1) % tracks.length;
+}
+
+player.addEventListener('ended', playNext);
+
+document.addEventListener('click', function start() {
+    playNext();
+    document.removeEventListener('click', start);
 }, { once: true });
 </script>
 
