@@ -7,12 +7,16 @@ app = Flask(__name__)
 # -----------------------------
 # Google Sheets Authentication
 # -----------------------------
+import os
+import json
 scope = [
     "https://spreadsheets.google.com/feeds",
     "https://www.googleapis.com/auth/drive"
 ]
-creds = ServiceAccountCredentials.from_json_keyfile_name(
-    "attendanceapp-467907-0f2fc3773dd4.json", scope
+google_creds = json.loads(os.environ["GOOGLE_CREDS"])
+
+creds = ServiceAccountCredentials.from_json_keyfile_dict(
+    google_creds, scope
 )
 client = gspread.authorize(creds)
 
