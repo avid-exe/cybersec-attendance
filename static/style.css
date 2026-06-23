@@ -385,14 +385,16 @@ iframe {
 .github-link {
     display: inline-flex;
     align-items: center;
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.243);
     transition: all 0.3s ease;
     text-decoration: none;
 }
 
 .github-link:hover {
-    color: #e0a000;
-    transform: scale(1.15) rotate(5deg);
+        background: rgba(255, 149, 0, 0.12);
+     border-color: rgba(255, 140, 0, 0.4);
+    transform: scale(1.05);
+     box-shadow: 0 6px 25px rgba(255, 183, 0, 0.15);
 }
 
 .github-link svg {
