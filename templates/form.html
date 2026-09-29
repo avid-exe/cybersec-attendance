@@ -27,31 +27,7 @@
          
 
 
-<audio id="bgMusic"></audio>
 
-<script>
-const tracks = [
-    "{{ url_for('static', filename='choseme.mp3') }}",
-    "{{ url_for('static', filename='goagain.mp3') }}",
-    "{{ url_for('static', filename='muzz.mp3') }}",
-    "{{ url_for('static', filename='shoki.mp3') }}"
-];
-let trackIndex = 0;
-const player = document.getElementById('bgMusic');
-
-function playNext() {
-    player.src = tracks[trackIndex];
-    player.play();
-    trackIndex = (trackIndex + 1) % tracks.length;
-}
-
-player.addEventListener('ended', playNext);
-
-document.addEventListener('click', function start() {
-    playNext();
-    document.removeEventListener('click', start);
-}, { once: true });
-</script>
 
         
     </div>
