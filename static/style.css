@@ -17,8 +17,8 @@ body {
    background: 
     radial-gradient(circle at 20% 20%, rgba(229, 255, 0, 0), transparent 45%),
     radial-gradient(circle at 80% 20%, rgba(255, 102, 0, 0), transparent 45%),
-    radial-gradient(circle at 40% 80%, rgba(0, 255, 42, 0.068), transparent 45%),
-    #080808;
+    radial-gradient(circle at 40% 80%, rgba(0, 255, 42, 0.048), transparent 45%),
+    #000000;
 
     background-size: 200% 200%;
     background-attachment: fixed;
