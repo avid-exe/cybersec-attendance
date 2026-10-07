@@ -1,12 +1,17 @@
 /* Import Fonts - ADD THIS AT THE TOP */
 @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap');
 
-
+/* Responsive fix: box-sizing so padding never pushes elements past their set width */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
 
 body {
     margin: 0;
     padding: 0;
     min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden; /* Responsive fix: stop sideways scroll on small screens */
 
     display: flex;
     justify-content: center;
@@ -42,7 +47,7 @@ body {
 
 
 .form-container {
-    width: 100%;
+    width: 90%;               /* Responsive fix: was 100% with no side margin, now leaves breathing room on small screens */
     max-width: 350px;
     padding: 35px 30px 25px;
     text-align: center;
@@ -50,7 +55,7 @@ body {
     flex-direction: column;
     align-items: center;
     animation: fadeIn 0.8s ease;
-     background: rgba(255, 255, 255, 0.06);
+     background: rgba(255, 255, 255, 0.041);
     backdrop-filter: blur(22px) saturate(180%);
     -webkit-backdrop-filter: blur(22px) saturate(180%);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -100,6 +105,7 @@ input:focus {
 
 button {
     width: 40%;
+    min-width: 110px;        /* Responsive fix: keeps button text readable on narrow screens */
     padding: 10px;
     margin-top: 10px;
 
@@ -181,6 +187,8 @@ iframe {
 
     width: 90%;
     max-width: 350px;
+    max-height: 90vh;         /* Responsive fix: prevents overflow on short/landscape screens */
+    overflow-y: auto;
     padding: 25px 20px;
 
     background: rgba(255, 255, 255, 0.06);
@@ -334,6 +342,9 @@ iframe {
     width: 100%;
     border-collapse: collapse;
     margin-top: 20px;
+    display: block;            /* Responsive fix: allow horizontal scroll instead of squashing columns */
+    overflow-x: auto;
+    white-space: nowrap;
 }
 
 #attendanceTable th, #attendanceTable td {
@@ -385,16 +396,14 @@ iframe {
 .github-link {
     display: inline-flex;
     align-items: center;
-    color: rgba(255, 255, 255, 0.243);
+    color: rgba(255, 255, 255, 0.6);
     transition: all 0.3s ease;
     text-decoration: none;
 }
 
 .github-link:hover {
-        background: rgba(255, 149, 0, 0.12);
-     border-color: rgba(255, 140, 0, 0.4);
-    transform: scale(1.05);
-     box-shadow: 0 6px 25px rgba(255, 183, 0, 0.15);
+    color: #ffa600be;
+    transform: scale(1.15) rotate(5deg);
 }
 
 .github-link svg {
@@ -433,7 +442,8 @@ iframe {
     left: 50%;
     transform: translate(-50%, -50%);
 
-    width: 280px;
+    width: 90%;               /* Responsive fix: was a fixed 280px, now fluid with a cap */
+    max-width: 280px;
     padding: 20px;
 
     background: rgba(255, 255, 255, 0.06);
@@ -504,6 +514,8 @@ iframe {
 }
 
 
+
+
 /* Grid overlay */
 body::before {
     content: "";
@@ -512,7 +524,7 @@ body::before {
     z-index: -1;
     pointer-events: none;
 
-    opacity: 0.35;
+    opacity: 0.5;
     background-image:
         linear-gradient(rgba(255, 255, 255, 0.35) 0.8px, transparent 0.8px),
         linear-gradient(to right, rgba(255, 255, 255, 0.35) 0.8px, transparent 0.8px);
@@ -526,3 +538,39 @@ body::before {
     mask-repeat: no-repeat;
 }
 
+/* Responsive fix: tighten spacing and scale text down on small phones */
+@media screen and (max-width: 420px) {
+    .form-container {
+        padding: 25px 18px 20px;
+        border-radius: 18px;
+    }
+
+    h2 {
+        font-size: 1.4rem;
+    }
+
+    input {
+        font-size: 0.9rem;
+    }
+
+    button {
+        width: 60%;
+        font-size: 0.95rem;
+    }
+
+    .popup h3 {
+        font-size: 1.2rem;
+    }
+}
+
+/* Responsive fix: short/landscape screens (e.g. phone rotated) need less vertical padding */
+@media screen and (max-height: 500px) {
+    .form-container {
+        padding: 18px 20px 15px;
+    }
+
+    .watermark {
+        position: static;    /* stop it eating screen space on short viewports */
+        margin-top: 10px;
+    }
+}
