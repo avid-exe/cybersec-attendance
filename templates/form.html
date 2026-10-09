@@ -100,14 +100,18 @@ document.getElementById("loginOverlay").addEventListener("click", closeLogin);
 
 
 <script type="module">
-  import ArcCursor from  '/static/arc-cursor.js';
+  import ArcCursor from '/static/arc-cursor.js';
 
-ArcCursor({
-  colors: ['#00ff66', '#00e5ff'],
-  respectReducedMotion: false,
-  length: 0.2,
-  burstSize: 0.5
-});
+  ArcCursor({
+    colors: ['#00ff66', '#00e5ff'],
+    respectReducedMotion: false,
+    length: 0.2,
+    burstSize: 0.5,
+    follow: 0,       // no lag, uses every pointer sample
+    crackle: 0.8,    // calmer jitter along the line
+    bend: 6,         // less sideways wiggle
+    flicker: 0.2     // steadier brightness
+  });
 </script>
 
 
