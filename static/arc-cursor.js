@@ -191,11 +191,17 @@ export default function ArcCursor(options = {}) {
     last = now;
 
     if (target.has) {
-      const k = 1 - Math.exp(-dt / Math.max(o.follow, 0.001));
-      smooth.x += (target.x - smooth.x) * k;
-      smooth.y += (target.y - smooth.y) * k;
-      const lp = pts[pts.length - 1];
-      if (!lp || Math.hypot(smooth.x - lp.x, smooth.y - lp.y) > 0.8) pts.push({ x: smooth.x, y: smooth.y, t: now });
+      if (o.follow <= 0) {
+        // zero lag: path points come straight from the pointer events (see onMove)
+        smooth.x = target.x;
+        smooth.y = target.y;
+      } else {
+        const k = 1 - Math.exp(-dt / o.follow);
+        smooth.x += (target.x - smooth.x) * k;
+        smooth.y += (target.y - smooth.y) * k;
+        const lp = pts[pts.length - 1];
+        if (!lp || Math.hypot(smooth.x - lp.x, smooth.y - lp.y) > 0.8) pts.push({ x: smooth.x, y: smooth.y, t: now });
+      }
     }
     while (pts.length && now - pts[0].t > o.length) pts.shift();
 
@@ -295,22 +301,52 @@ export default function ArcCursor(options = {}) {
   };
 
   const onMove = e => {
-    if (!target.has) { smooth.x = e.clientX; smooth.y = e.clientY; }
+    if (!target.has) { smooth.x = e.clientX; smooth.y = e.clientY; pts.length = 0; }
     target.x = e.clientX;
     target.y = e.clientY;
     target.has = true;
-    lastMove = performance.now() / 1000;
+    const nowS = performance.now() / 1000;
+    lastMove = nowS;
+    if (o.follow <= 0) {
+      // use every coalesced pointer sample (often 120 to 1000 per second) for a smoother curve
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of evs.length ? evs : [e]) {
+        const t = ev.timeStamp / 1000;
+        const lp = pts[pts.length - 1];
+        if (lp && Math.abs(ev.clientX - lp.x) < 0.3 && Math.abs(ev.clientY - lp.y) < 0.3) continue;
+        pts.push({ x: ev.clientX, y: ev.clientY, t: Math.abs(t - nowS) < 1 ? t : nowS });
+      }
+    }
     wake();
   };
+  const onPointerMove = e => { if (e.pointerType !== 'touch') onMove(e); };
   const onDown = e => {
+    if (e.pointerType === 'touch') return; // touch is handled by the touch listeners below
     onMove(e);
     if (o.discharge) burst(e.clientX, e.clientY);
+  };
+  // Touch: touch events keep firing while the page scrolls, so scrolling still works
+  const touchPoint = (e, t) => ({ clientX: t.clientX, clientY: t.clientY, timeStamp: e.timeStamp });
+  const onTouchStart = e => {
+    const t = e.touches[0];
+    if (!t) return;
+    target.has = false; // start a fresh path at the new finger position
+    onMove(touchPoint(e, t));
+    if (o.discharge) burst(t.clientX, t.clientY);
+  };
+  const onTouchMove = e => {
+    const t = e.touches[0];
+    if (t) onMove(touchPoint(e, t));
   };
   const onLeave = () => { target.has = false; };
   const onVis = () => { if (!document.hidden) wake(); };
 
-  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerdown', onDown, { passive: true });
+  window.addEventListener('touchstart', onTouchStart, { passive: true });
+  window.addEventListener('touchmove', onTouchMove, { passive: true });
+  window.addEventListener('touchend', onLeave, { passive: true });
+  window.addEventListener('touchcancel', onLeave, { passive: true });
   document.addEventListener('mouseleave', onLeave);
   window.addEventListener('blur', onLeave);
   window.addEventListener('resize', resize);
@@ -322,8 +358,12 @@ export default function ArcCursor(options = {}) {
     destroy() {
       alive = false;
       cancelAnimationFrame(raf);
-      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onLeave);
+      window.removeEventListener('touchcancel', onLeave);
       document.removeEventListener('mouseleave', onLeave);
       window.removeEventListener('blur', onLeave);
       window.removeEventListener('resize', resize);
