@@ -315,23 +315,17 @@ iframe {
 }
 
 @keyframes glitch-color {
-    0% {
+     0%, 85%, 100% {
         transform: translate(0);
     }
-    20% {
-        transform: translate(-3px, 3px);
+    88% {
+        transform: translate(-3px, 2px);
     }
-    40% {
+    92% {
         transform: translate(-3px, -3px);
     }
-    60% {
+    96% {
         transform: translate(3px, 3px);
-    }
-    80% {
-        transform: translate(3px, -3px);
-    }
-    to {
-        transform: translate(0);
     }
 }
 
@@ -574,3 +568,164 @@ body::before {
         margin-top: 10px;
     }
 }
+
+
+
+
+/* ===== Toast: pops in at the top, then shrinks into a floating WhatsApp button (bottom right) ===== */
+.toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translate(-50%, -150%);
+    opacity: 0;
+ 
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(92vw, 340px);
+    padding: 10px 12px;
+ 
+    background: rgba(30, 30, 30, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+ 
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+ 
+    z-index: 3000;
+ 
+    /* 0-0.4s slide in | ~4s on screen | ~1.6s shrink to the icon | then stays put */
+    animation: toastLife 7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+ 
+@keyframes toastLife {
+    0% {
+        top: 16px; left: 50%;
+        transform: translate(-50%, -150%);
+        opacity: 0;
+        width: min(92vw, 340px);
+        padding: 10px 12px;
+        gap: 12px;
+        border-radius: 18px;
+        background: rgba(30, 30, 30, 0.75);
+        border-color: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+    }
+    6%, 57% {
+        top: 16px; left: 50%;
+        transform: translate(-50%, 0);
+        opacity: 1;
+        width: min(92vw, 340px);
+        padding: 10px 12px;
+        gap: 12px;
+        border-radius: 18px;
+        background: rgba(30, 30, 30, 0.75);
+        border-color: rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(22px) saturate(180%);
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+    }
+    80%, 100% {
+        top: calc(100% - 134px);      /* 90px above the bottom, clears the footer */
+        left: calc(100% - 64px);      /* 20px from the right edge */
+        transform: translate(0, 0);
+        opacity: 1;
+        width: 44px;
+        padding: 0;
+        gap: 0;
+        border-radius: 50%;
+        background: rgba(30, 30, 30, 0);
+        border-color: rgba(255, 255, 255, 0);
+        backdrop-filter: blur(0px) saturate(100%);
+        -webkit-backdrop-filter: blur(0px) saturate(100%);
+    }
+}
+ 
+.toast-icon {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #ff8a33;
+    border-radius: 50%;
+    color: #1a0e05;
+    font-weight: 900;
+    font-size: 1rem;
+    animation: toastIconOut 7s ease both;
+}
+ 
+@keyframes toastIconOut {
+    0%, 50% { opacity: 1; width: 28px; }
+    62%     { opacity: 0; width: 28px; }
+    80%, 100% { opacity: 0; width: 0; }
+}
+ 
+.toast-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: #fff;
+    animation: toastTextOut 7s ease both;
+}
+ 
+@keyframes toastTextOut {
+    0%, 50% { opacity: 1; max-width: 220px; }
+    62%     { opacity: 0; max-width: 220px; }
+    80%, 100% { opacity: 0; max-width: 0; }
+}
+ 
+.toast-text .title {
+    font-weight: 700;
+    font-size: 0.8rem;
+    margin: 0 0 3px 0;
+}
+ 
+.toast-text .subtitle {
+    margin: 0;
+    font-size: 0.68rem;
+    color: rgba(255,255,255,0.75);
+}
+ 
+.toast-action {
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    min-width: 0;
+    margin-top: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: #25D366;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.2s ease;
+ 
+    /* gentle pulse once it has settled in the corner */
+    animation: toastPulse 2.4s ease-out 7.5s infinite;
+}
+ 
+@keyframes toastPulse {
+    0%        { box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.55); }
+    70%, 100% { box-shadow: 0 0 0 14px rgba(37, 211, 102, 0); }
+}
+ 
+.toast-action:hover {
+    transform: scale(1.1);
+}
+ 
+.toast-action svg {
+    width: 22px;
+    height: 22px;
+}
+ 
+@media screen and (max-width: 420px) {
+    .toast-text .title { font-size: 0.74rem; }
+    .toast-text .subtitle { font-size: 0.64rem; }
+}
+
