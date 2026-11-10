@@ -79,7 +79,6 @@ body {
     12% { border-color: #ffffff; filter: drop-shadow(0 0 10px #00ff55) drop-shadow(0 0 20px #00ff55); }
     18% { border-color: rgba(0, 255, 85, 0.7); filter: drop-shadow(0 0 2px rgba(0, 255, 85, 0.5)); }
 }
-
 h2 {
     margin-bottom: 20px;
     font-size: 1.7rem;
@@ -331,7 +330,7 @@ iframe {
 }
 
 @keyframes glitch-color {
-     0%, 85%, 100% {
+    0%, 85%, 100% {
         transform: translate(0);
     }
     88% {
@@ -343,6 +342,7 @@ iframe {
     96% {
         transform: translate(3px, 3px);
     }
+    
 }
 
 
@@ -584,7 +584,6 @@ body::before {
         margin-top: 10px;
     }
 }
-
 
 
 

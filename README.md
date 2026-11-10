@@ -9,57 +9,57 @@ The CyberSec Attendance System is built to streamline the collection and managem
 ## ✨ Key Features
 
 ### 🎨 Modern UI Design
-* **Glassmorphic Interface**: Beautiful, modern design with frosted glass effects that enhance user experience
-* **Responsive Layout**: Fully responsive design that works seamlessly across desktop, tablet, and mobile devices
-* **Intuitive Navigation**: Clean and simple interface designed specifically for students
+- **Glassmorphic Interface**: Beautiful, modern design with frosted glass effects that enhance user experience
+- **Responsive Layout**: Fully responsive design that works seamlessly across desktop, tablet, and mobile devices
+- **Intuitive Navigation**: Clean and simple interface designed specifically for students
 
 ### 📊 Data Management
-* **Google Sheets Integration**: Automatic synchronization of attendance data to Google Sheets
-* **Real-time Sync**: Instant data updates ensure information is always current
-* **Persistent Storage**: All attendance records are securely stored and easily accessible
+- **Google Sheets Integration**: Automatic synchronization of attendance data to Google Sheets
+- **Real-time Sync**: Instant data updates ensure information is always current
+- **Persistent Storage**: All attendance records are securely stored and easily accessible
 
 ### 🔐 Security & Authentication
-* **OAuth2 Authentication**: Secure authentication using OAuth2Client for Google Sheets access
-* **Data Privacy**: Student information is handled securely and stored with appropriate permissions
+- **OAuth2 Authentication**: Secure authentication using OAuth2Client for Google Sheets access
+- **Data Privacy**: Student information is handled securely and stored with appropriate permissions
 
 ### ⚡ Performance
-* **Fast Response Times**: Optimized Flask backend ensures quick data processing
-* **Reliable Deployment**: Hosted on Render with Gunicorn for production-grade reliability
+- **Fast Response Times**: Optimized Flask backend ensures quick data processing
+- **Reliable Deployment**: Hosted on Render with Gunicorn for production-grade reliability
 
 ## 👥 Target Users
 
 This application is designed primarily for **students** in the Cybersecurity Department who need to:
-* Record their attendance for classes and events
-* Submit their information quickly and easily
-* Access the system from any device
+- Record their attendance for classes and events
+- Submit their information quickly and easily
+- Access the system from any device
 
 Department staff benefit from:
-* Centralized attendance data in Google Sheets
-* Real-time visibility of attendance records
-* Easy export and analysis capabilities
+- Centralized attendance data in Google Sheets
+- Real-time visibility of attendance records
+- Easy export and analysis capabilities
 
 ## 🛠️ Technology Stack
 
 ### Frontend
-* **HTML5**: Semantic markup for structured content
-* **CSS3**: Custom styling with glassmorphism effects
+- **HTML5**: Semantic markup for structured content
+- **CSS3**: Custom styling with glassmorphism effects
 
 ### Backend
-* **Python**: Core programming language
-* **Flask**: Lightweight web framework for handling routes and requests
-* **gspread**: Python library for Google Sheets integration
-* **oauth2client**: OAuth 2.0 authentication for Google APIs
+- **Python**: Core programming language
+- **Flask**: Lightweight web framework for handling routes and requests
+- **gspread**: Python library for Google Sheets integration
+- **oauth2client**: OAuth 2.0 authentication for Google APIs
 
 ### Deployment
-* **Gunicorn**: Production-grade WSGI HTTP server
-* **Render**: Cloud platform for hosting and deployment
+- **Gunicorn**: Production-grade WSGI HTTP server
+- **Render**: Cloud platform for hosting and deployment
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-* Python 3.7+
-* Google Cloud account with Sheets API enabled
-* OAuth2 credentials for Google Sheets access
+- Python 3.7+
+- Google Cloud account with Sheets API enabled
+- OAuth2 credentials for Google Sheets access
 
 ### Installation
 
@@ -106,9 +106,9 @@ gunicorn app:app
 
 The application can be configured through environment variables or a configuration file:
 
-* `SPREADSHEET_ID`: The ID of your Google Sheet
-* `WORKSHEET_NAME`: Name of the specific worksheet (default: 'Sheet1')
-* `FLASK_ENV`: Set to 'production' or 'development'
+- `SPREADSHEET_ID`: The ID of your Google Sheet
+- `WORKSHEET_NAME`: Name of the specific worksheet (default: 'Sheet1')
+- `FLASK_ENV`: Set to 'production' or 'development'
 
 ## 📄 License
 
@@ -124,9 +124,9 @@ For issues, questions, or suggestions, please contact avid.jys@gmail.com
 
 ## 🙏 Acknowledgments
 
-* Built for the Cybersecurity Department
-* Designed with student experience in mind
-* Powered by Google Sheets for seamless data management
+- Built for the Cybersecurity Department
+- Designed with student experience in mind
+- Powered by Google Sheets for seamless data management
 
 ---
 

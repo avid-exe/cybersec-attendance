@@ -1,3 +1,8 @@
-attendanceapp-467907-0f2fc3773dd4.json
+.env
+.env.*
+!.env.example
+*.json
+venv/
+.venv/
 __pycache__/
 *.pyc
