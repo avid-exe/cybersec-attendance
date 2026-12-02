@@ -1,8 +1,11 @@
 
 import os
 import json
+import time
+import secrets
 import logging
 from pathlib import Path
+from collections import defaultdict, deque
 from threading import Lock
 from datetime import timedelta
 from functools import wraps
@@ -67,6 +70,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 sheet_lock = Lock()
+rate_limit_lock = Lock()
+rate_limit_buckets = defaultdict(deque)
 
 GOOGLE_SHEET_NAME = os.getenv(
     "GOOGLE_SHEET_NAME", "Attendance"
@@ -83,7 +88,6 @@ GOOGLE_WORKSHEET_NAME = os.getenv(
 
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
 ]
 
 
@@ -123,11 +127,71 @@ def load_google_credentials():
 credentials = load_google_credentials()
 client = gspread.authorize(credentials)
 
-sheet = client.open(
-    GOOGLE_SHEET_NAME
+sheet = client.open_by_url(
+    GOOGLE_SHEET_URL
 ).worksheet(
     GOOGLE_WORKSHEET_NAME
 )
+
+
+# ==========================================
+# SECURITY HELPERS
+# ==========================================
+
+def is_rate_limited(bucket_key, limit, window_seconds):
+    """Return True if bucket_key has exceeded limit requests in window_seconds."""
+    now = time.monotonic()
+    with rate_limit_lock:
+        timestamps = rate_limit_buckets[bucket_key]
+        while timestamps and now - timestamps[0] >= window_seconds:
+            timestamps.popleft()
+        if len(timestamps) >= limit:
+            return True
+        timestamps.append(now)
+        return False
+
+
+def get_csrf_token():
+    """Return the active session CSRF token, creating one if absent."""
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+def verify_csrf_token():
+    """Validate the submitted CSRF token against the session token."""
+    expected = session.get("csrf_token", "")
+    provided = (
+        request.headers.get("X-CSRF-Token")
+        or request.form.get("csrf_token")
+        or ""
+    )
+    return bool(expected and provided and compare_digest(provided, expected))
+
+
+@app.after_request
+def add_security_headers(response):
+    """Attach baseline HTTP security headers to every response."""
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "style-src 'self' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "script-src 'self'; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'"
+    )
+    return response
 
 
 # ==========================================
@@ -173,7 +237,11 @@ def admin_required(function):
 
 @app.route("/", methods=["GET"])
 def index():
-    return render_template("form.html", records=[])
+    return render_template(
+        "form.html",
+        records=[],
+        csrf_token=get_csrf_token(),
+    )
 
 
 # ==========================================
@@ -182,6 +250,19 @@ def index():
 
 @app.route("/submit", methods=["POST"])
 def submit():
+    client_ip = request.remote_addr or "unknown"
+    if is_rate_limited(f"submit:{client_ip}", limit=10, window_seconds=60):
+        return jsonify({
+            "status": "error",
+            "message": "Too many submissions. Wait a minute and try again."
+        }), 429
+
+    if not verify_csrf_token():
+        return jsonify({
+            "status": "error",
+            "message": "Invalid or expired session. Refresh the page and try again."
+        }), 403
+
     full_name = request.form.get(
         "full_name", ""
     ).strip()
@@ -197,7 +278,7 @@ def submit():
     if not full_name or not matric_no or not department:
         return jsonify({
             "status": "error",
-            "message": "❌ All fields are required."
+            "message": "All fields are required."
         }), 400
 
     if (
@@ -207,15 +288,15 @@ def submit():
     ):
         return jsonify({
             "status": "error",
-            "message": "❌ One or more fields are too long."
+            "message": "One or more fields are too long."
         }), 400
 
     # Prevent spreadsheet formula injection.
     for value in (full_name, matric_no, department):
-        if value.lstrip().startswith(("=", "+", "-", "@")):
+        if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
             return jsonify({
                 "status": "error",
-                "message": "❌ Invalid characters in input."
+                "message": "Invalid characters in input."
             }), 400
 
     try:
@@ -231,7 +312,7 @@ def submit():
                         return jsonify({
                             "status": "error",
                             "message": (
-                                "❌ This matric number "
+                                "This matric number "
                                 "has already registered."
                             )
                         }), 409
@@ -262,7 +343,7 @@ def submit():
 
         return jsonify({
             "status": "success",
-            "message": "✅ Attendance submitted successfully."
+            "message": "Attendance recorded."
         }), 200
 
     except (GSpreadException, OSError):
@@ -283,6 +364,19 @@ def submit():
 
 @app.route("/admin/login", methods=["POST"])
 def admin_login():
+    client_ip = request.remote_addr or "unknown"
+    if is_rate_limited(f"admin_login:{client_ip}", limit=5, window_seconds=60):
+        return jsonify({
+            "status": "error",
+            "message": "Too many attempts. Wait a minute and try again."
+        }), 429
+
+    if not verify_csrf_token():
+        return jsonify({
+            "status": "error",
+            "message": "Invalid or expired session. Refresh the page and try again."
+        }), 403
+
     data = request.get_json(silent=True) or {}
 
     submitted_pin = str(
@@ -292,18 +386,20 @@ def admin_login():
     if not compare_digest(submitted_pin, ADMIN_PIN):
         return jsonify({
             "status": "error",
-            "message": "❌ Incorrect access code."
+            "message": "Incorrect access code."
         }), 401
 
     session.clear()
     session.permanent = True
     session["admin_authenticated"] = True
+    new_csrf = get_csrf_token()
 
     # Return URL only after successful verification.
     return jsonify({
         "status": "success",
         "message": "Admin login successful.",
-        "redirect_url": GOOGLE_SHEET_URL
+        "redirect_url": GOOGLE_SHEET_URL,
+        "csrf_token": new_csrf,
     }), 200
 
 
@@ -343,6 +439,12 @@ def admin_records():
 @app.route("/admin/logout", methods=["POST"])
 @admin_required
 def admin_logout():
+    if not verify_csrf_token():
+        return jsonify({
+            "status": "error",
+            "message": "Invalid or expired session."
+        }), 403
+
     session.clear()
 
     return jsonify({
