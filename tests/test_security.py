@@ -20,7 +20,14 @@ def load_app(**settings):
     }
     env.update(settings)
     sheets = Mock()
-    sheets.open_by_url.return_value.worksheet.return_value.get_all_values.return_value = []
+    attendance = Mock()
+    attendance.get_all_values.return_value = []
+    roster = Mock()
+    roster.get_all_values.return_value = [
+        ['Last year'], ['Full Name', 'Matric No', 'Department'],
+        ['Example Student', '2024/0142', 'CyberSecurity'],
+    ]
+    sheets.open_by_url.return_value.worksheet.side_effect = lambda name: roster if name == '200L' else attendance
     with patch.dict(os.environ, env, clear=True), \
          patch('dotenv.load_dotenv'), \
          patch('google.oauth2.service_account.Credentials.from_service_account_info'), \
@@ -106,7 +113,9 @@ class SecurityTests(unittest.TestCase):
         client.get('/')
         with client.session_transaction() as session:
             token = session['csrf_token']
+        lookup = client.post('/roster/lookup', json={'matric_no': '2024/0142'}, headers={'X-CSRF-Token': token})
         response = client.post('/submit', data={
+            'confirmed': 'true', 'confirmation_token': lookup.json['confirmation_token'],
             'full_name': 'Example Student', 'matric_no': '2024/0142',
             'department': 'CyberSecurity',
         }, headers={'X-CSRF-Token': token})

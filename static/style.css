@@ -539,3 +539,17 @@ button {
         transition: none;
     }
 }
+
+/* Student lookup and current-session attendance check */
+[hidden] { display: none !important; }
+.field-help { color: var(--text-secondary); font-size: 13px; line-height: 1.6; margin: 8px 0 0; }
+.confirmation-panel { padding: 20px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-md); background: var(--bg-raised); }
+.confirmation-panel h2 { margin: 0 0 12px; font-size: 16px; font-weight: 500; }
+.student-name { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.confirmation-warning { margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--accent); color: var(--text-secondary); line-height: 1.6; }
+.attendance-dialog { width: min(440px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--hairline-strong); border-radius: var(--radius-lg); background: var(--bg-page); color: var(--text-primary); }
+.attendance-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+.attendance-dialog .checkin-form { padding: 20px 0 0; }
+.check-success { color: var(--accent); line-height: 1.6; overflow-wrap: anywhere; }
+#popup .btn-primary { margin-bottom: 12px; }
+#confirm-title:focus { outline: none; }

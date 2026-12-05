@@ -132,40 +132,135 @@
         }
     });
 
-    attendanceForm.addEventListener("submit", async (e) => {
-        e.preventDefault();
+    const matricInput = document.getElementById("matric_no");
+    const confirmation = document.getElementById("name-confirmation");
+    const backBtn = document.getElementById("go-back-btn");
+    const checkDialog = document.getElementById("check-dialog");
+    const checkMatric = document.getElementById("check-matric");
+    const checkResult = document.getElementById("check-result");
+    let verified = null;
+    let lastMatric = "";
+    let busy = false;
+    let checkVersion = 0;
+
+    function resetConfirmation() {
+        verified = null;
+        confirmation.hidden = true;
+        matricInput.readOnly = false;
+        btnText.textContent = "Find my name";
+    }
+    backBtn.addEventListener("click", () => {
+        if (busy) return;
+        resetConfirmation();
         formErrorBox.textContent = "";
+        matricInput.focus();
+    });
+    matricInput.addEventListener("input", resetConfirmation);
 
-        const formData = new FormData(attendanceForm);
-        submitBtn.disabled = true;
-        btnText.textContent = "Recording...";
+    function openCheck() {
+        closePopup();
+        checkResult.textContent = "";
+        checkMatric.value = lastMatric || matricInput.value;
+        checkDialog.showModal();
+        checkMatric.focus();
+    }
+    document.getElementById("check-attendance-btn").addEventListener("click", openCheck);
+    document.getElementById("check-after-submit").addEventListener("click", openCheck);
+    document.getElementById("close-check").addEventListener("click", () => checkDialog.close());
+    checkDialog.addEventListener("close", () => { checkVersion++; });
+    checkMatric.addEventListener("input", () => {
+        checkVersion++;
+        checkResult.textContent = "";
+    });
 
+    document.getElementById("check-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const version = ++checkVersion;
+        const button = document.getElementById("check-submit");
+        button.disabled = true;
+        button.textContent = "Checking...";
+        checkResult.textContent = "";
         try {
-            const response = await fetch("/submit", {
-                method: "POST",
-                headers: {
-                    "X-CSRF-Token": csrfToken,
-                },
-                credentials: "same-origin",
-                body: formData,
+            const response = await fetch("/attendance/check", {
+                method: "POST", credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+                body: JSON.stringify({ matric_no: checkMatric.value.trim() }),
             });
-
             const data = await response.json();
+            if (version !== checkVersion) return;
+            checkResult.className = response.ok && data.registered ? "check-success" : "field-help";
+            checkResult.textContent = data.message || "Unable to check attendance.";
+            if (response.ok && data.registered) {
+                const detail = document.createElement("p");
+                detail.textContent = `${data.student.full_name} Â· ${data.student.matric_no}`;
+                checkResult.appendChild(detail);
+            }
+        } catch {
+            if (version === checkVersion) checkResult.textContent = "Unable to check attendance. Please try again.";
+        } finally {
+            button.disabled = false;
+            button.textContent = "Check";
+        }
+    });
 
-            if (response.ok && data.status === "success") {
+    attendanceForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        busy = true;
+        const isConfirmation = verified !== null;
+        const matric = matricInput.value.trim();
+        formErrorBox.textContent = "";
+        submitBtn.disabled = true;
+        backBtn.disabled = true;
+        matricInput.readOnly = true;
+        btnText.textContent = isConfirmation ? "Recording..." : "Finding your name...";
+        try {
+            let response;
+            if (isConfirmation) {
+                const body = new FormData();
+                body.set("matric_no", matric);
+                body.set("confirmed", "true");
+                body.set("confirmation_token", verified.token);
+                response = await fetch("/submit", {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "X-CSRF-Token": csrfToken }, body,
+                });
+            } else {
+                response = await fetch("/roster/lookup", {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+                    body: JSON.stringify({ matric_no: matric }),
+                });
+            }
+            const data = await response.json();
+            if (!response.ok) {
+                formErrorBox.textContent = data.message || "Unable to continue. Please try again.";
+                if (isConfirmation && [403, 409].includes(response.status)) resetConfirmation();
+                return;
+            }
+            if (isConfirmation) {
+                lastMatric = matric;
                 attendanceForm.reset();
+                resetConfirmation();
                 openPopup();
             } else {
-                formErrorBox.textContent =
-                    data.message || "Unable to record attendance.";
+                verified = { token: data.confirmation_token };
+                document.getElementById("student-name").textContent = data.student.full_name;
+                document.getElementById("student-details").textContent =
+                    `${data.student.matric_no} Â· ${data.student.department}`;
+                confirmation.hidden = false;
+                document.getElementById("confirm-title").focus();
             }
-        } catch (error) {
-            console.error("Submission error:", error);
-            formErrorBox.textContent =
-                "Network error while recording attendance. Try again.";
+        } catch {
+            formErrorBox.textContent = isConfirmation
+                ? "Could not confirm the result. Use Check attendance before trying again."
+                : "Unable to find your name right now. Please try again.";
         } finally {
+            busy = false;
             submitBtn.disabled = false;
-            btnText.textContent = "Record attendance";
+            backBtn.disabled = false;
+            matricInput.readOnly = verified !== null;
+            btnText.textContent = verified ? "Yes, this is me â€” record attendance" : "Find my name";
         }
     });
 })();

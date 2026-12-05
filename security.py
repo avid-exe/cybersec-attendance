@@ -53,7 +53,7 @@ def configure_security(app):
         message = (
             "Too many attempts. Wait a minute and try again."
             if request.endpoint == "admin_login"
-            else "Too many submissions. Wait a minute and try again."
+            else "Too many requests. Wait a minute and try again."
         )
         return jsonify(status="error", message=message), 429
 
@@ -68,7 +68,7 @@ def configure_security(app):
 
     @app.after_request
     def protect_responses(response):
-        if request.path.startswith("/admin/"):
+        if request.path.startswith(("/admin/", "/roster/", "/attendance/")) or request.path == "/submit":
             response.headers["Cache-Control"] = "no-store"
         # Render terminates TLS at its edge. Locally, only emit HSTS over HTTPS.
         if on_render or request.is_secure:

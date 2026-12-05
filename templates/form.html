@@ -36,54 +36,29 @@
                         Recording open
                     </span>
                 </div>
-                <p class="card-subtitle">Submit once to be added to the session list</p>
+                <p class="card-subtitle">{{ session_label }} · Find your name, confirm, then record attendance</p>
             </div>
 
-            <form id="attendance-form" class="checkin-form" novalidate>
-                <div class="field">
-                    <label for="full_name">Full name</label>
-                    <input
-                        id="full_name"
-                        type="text"
-                        name="full_name"
-                        placeholder="Ada Lovelace"
-                        autocomplete="name"
-                        maxlength="120"
-                        required
-                    >
-                </div>
-
+            <form id="attendance-form" class="checkin-form">
                 <div class="field">
                     <label for="matric_no">Matric number</label>
-                    <input
-                        id="matric_no"
-                        class="mono-input"
-                        type="text"
-                        name="matric_no"
-                        placeholder="2024/0142"
-                        autocomplete="off"
-                        maxlength="50"
-                        required
-                    >
+                    <input id="matric_no" class="mono-input" type="text" name="matric_no"
+                        placeholder="2024/0142" autocomplete="off" maxlength="9"
+                        pattern="[0-9]{4}/[0-9]{4}" required aria-describedby="matric-help">
+                    <p id="matric-help" class="field-help">Enter your matric number to find your name in last year's records.</p>
                 </div>
-
-                <div class="field">
-                    <label for="department">Department</label>
-                    <input
-                        id="department"
-                        type="text"
-                        name="department"
-                        value="Cybersecurity"
-                        maxlength="120"
-                        required
-                    >
-                </div>
-
+                <section id="name-confirmation" class="confirmation-panel" hidden aria-labelledby="confirm-title">
+                    <h2 id="confirm-title" tabindex="-1">Is this your name?</h2>
+                    <p id="student-name" class="student-name"></p>
+                    <p id="student-details" class="field-help"></p>
+                    <p class="confirmation-warning">Only confirm if this is you. Each matric number can register once per session. Using someone else's number will prevent them from registering.</p>
+                    <button type="button" id="go-back-btn" class="btn-secondary">Go back</button>
+                </section>
                 <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>
-
                 <button type="submit" id="submit-btn" class="btn-primary">
-                    <span id="btnText">Record attendance</span>
+                    <span id="btnText">Find my name</span>
                 </button>
+                <button type="button" id="check-attendance-btn" class="btn-secondary">Check attendance</button>
             </form>
 
             <div class="card-footer">
@@ -111,9 +86,27 @@
             </svg>
         </div>
         <h2 id="popup-title">Attendance recorded</h2>
-        <p class="modal-copy">Your details are saved to the session list</p>
+        <p class="modal-copy">You’re on the list for {{ session_label }}.</p>
+        <button type="button" id="check-after-submit" class="btn-primary">Check attendance</button>
         <button type="button" id="close-popup" class="btn-secondary">Done</button>
     </div>
+
+    <dialog id="check-dialog" class="attendance-dialog" aria-labelledby="check-title">
+        <div class="modal-header">
+            <h2 id="check-title">Check attendance</h2>
+            <button type="button" id="close-check" class="close-btn" aria-label="Close attendance check">×</button>
+        </div>
+        <p class="field-help">{{ session_label }}</p>
+        <form id="check-form" class="checkin-form">
+            <div class="field">
+                <label for="check-matric">Matric number</label>
+                <input id="check-matric" class="mono-input" type="text" placeholder="2024/0142"
+                    autocomplete="off" maxlength="9" pattern="[0-9]{4}/[0-9]{4}" required>
+            </div>
+            <button type="submit" id="check-submit" class="btn-primary">Check</button>
+            <div id="check-result" role="status" aria-live="polite"></div>
+        </form>
+    </dialog>
 
     <!-- ADMIN ACCESS DIALOG -->
     <div class="modal-overlay" id="loginOverlay" aria-hidden="true"></div>

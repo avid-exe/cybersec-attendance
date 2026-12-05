@@ -1,6 +1,8 @@
 
 import os
 import json
+import re
+import hashlib
 import secrets
 import logging
 from pathlib import Path
@@ -21,6 +23,8 @@ from flask import (
 )
 from gspread.exceptions import GSpreadException
 from security import configure_security
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+from roster import find_student, RosterConflict
 
 
 # ==========================================
@@ -122,11 +126,91 @@ def load_google_credentials():
 credentials = load_google_credentials()
 client = gspread.authorize(credentials)
 
-sheet = client.open_by_url(
-    GOOGLE_SHEET_URL
-).worksheet(
-    GOOGLE_WORKSHEET_NAME
-)
+workbook = client.open_by_url(GOOGLE_SHEET_URL)
+sheet = workbook.worksheet(GOOGLE_WORKSHEET_NAME)
+ROSTER_WORKSHEET_NAME = os.getenv("ROSTER_WORKSHEET_NAME", "200L")
+SESSION_LABEL = os.getenv("ATTENDANCE_SESSION_LABEL", "300 Level session")
+if ROSTER_WORKSHEET_NAME == GOOGLE_WORKSHEET_NAME:
+    raise RuntimeError("Roster and attendance must use different worksheets.")
+confirmation_signer = URLSafeTimedSerializer(SECRET_KEY, salt="attendance-confirmation-v1")
+
+
+def roster_student(matric):
+    # Read the roster only; never append to or change last year's records.
+    return find_student(workbook.worksheet(ROSTER_WORKSHEET_NAME).get_all_values(), matric)
+
+
+def student_digest(student):
+    return hashlib.sha256(json.dumps(student, sort_keys=True).encode()).hexdigest()
+
+
+def confirmation_context():
+    return hashlib.sha256(get_csrf_token().encode()).hexdigest()
+
+
+def valid_matric(value):
+    return isinstance(value, str) and bool(re.fullmatch(r"[0-9]{4}/[0-9]{4}", value.strip()))
+
+
+def attendance_record(rows, matric):
+    return next((r for r in build_records(rows) if r["Matric No"].strip() == matric), None)
+
+
+def api_error(message, code):
+    return jsonify(status="error", message=message), code
+
+
+def lookup_input():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not valid_matric(data.get("matric_no")):
+        return None
+    return data["matric_no"].strip()
+
+
+@app.route("/roster/lookup", methods=["POST"])
+@limiter.limit("10 per minute")
+def lookup_student():
+    if not verify_csrf_token():
+        return api_error("Refresh the page and try again.", 403)
+    matric = lookup_input()
+    if matric is None:
+        return api_error("Enter your matric number in the format 2024/0142.", 400)
+    try:
+        student = roster_student(matric)
+        if student is None:
+            return api_error("Matric number not found in last year's records. Contact the course rep.", 404)
+        token = confirmation_signer.dumps({
+            "matric": matric, "record": student_digest(student),
+            "browser": confirmation_context(), "worksheet": GOOGLE_WORKSHEET_NAME,
+            "spreadsheet": hashlib.sha256(GOOGLE_SHEET_URL.encode()).hexdigest(),
+        })
+        return jsonify(status="success", student=student, confirmation_token=token, session_label=SESSION_LABEL)
+    except RosterConflict:
+        return api_error("This student record needs checking. Contact the course rep.", 409)
+    except (GSpreadException, OSError, ValueError):
+        logger.exception("Roster lookup unavailable")
+        return api_error("Unable to check student records right now. Please try again.", 503)
+
+
+@app.route("/attendance/check", methods=["POST"])
+@limiter.limit("10 per minute")
+def check_attendance():
+    if not verify_csrf_token():
+        return api_error("Refresh the page and try again.", 403)
+    matric = lookup_input()
+    if matric is None:
+        return api_error("Enter your matric number in the format 2024/0142.", 400)
+    try:
+        record = attendance_record(sheet.get_all_values(), matric)
+        if record is None:
+            return jsonify(status="success", registered=False, session_label=SESSION_LABEL,
+                           message="No attendance recorded for this session yet.")
+        return jsonify(status="success", registered=True, session_label=SESSION_LABEL,
+                       student={"full_name": record["Full Name"], "matric_no": record["Matric No"]},
+                       message="You're on the list. Attendance recorded for this session.")
+    except (GSpreadException, OSError):
+        logger.exception("Attendance check unavailable")
+        return api_error("Unable to check attendance right now. Please try again.", 503)
 
 
 # ==========================================
@@ -224,6 +308,7 @@ def index():
         "form.html",
         records=[],
         csrf_token=get_csrf_token(),
+        session_label=SESSION_LABEL,
     )
 
 
@@ -240,41 +325,31 @@ def submit():
             "message": "Invalid or expired session. Refresh the page and try again."
         }), 403
 
-    full_name = request.form.get(
-        "full_name", ""
-    ).strip()
-
-    matric_no = request.form.get(
-        "matric_no", ""
-    ).strip()
-
-    department = request.form.get(
-        "department", ""
-    ).strip()
-
-    if not full_name or not matric_no or not department:
-        return jsonify({
-            "status": "error",
-            "message": "All fields are required."
-        }), 400
-
-    if (
-        len(full_name) > 120
-        or len(matric_no) > 50
-        or len(department) > 120
-    ):
-        return jsonify({
-            "status": "error",
-            "message": "One or more fields are too long."
-        }), 400
-
-    # Prevent spreadsheet formula injection.
-    for value in (full_name, matric_no, department):
-        if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
-            return jsonify({
-                "status": "error",
-                "message": "Invalid characters in input."
-            }), 400
+    matric_no = request.form.get("matric_no", "").strip()
+    if not valid_matric(matric_no):
+        return api_error("Enter your matric number in the format 2024/0142.", 400)
+    if request.form.get("confirmed") != "true":
+        return api_error("Check your name and confirm it is you before submitting.", 400)
+    try:
+        proof = confirmation_signer.loads(request.form.get("confirmation_token", ""), max_age=600)
+        if not isinstance(proof, dict) or any((
+            proof.get("matric") != matric_no,
+            proof.get("browser") != confirmation_context(),
+            proof.get("worksheet") != GOOGLE_WORKSHEET_NAME,
+            proof.get("spreadsheet") != hashlib.sha256(GOOGLE_SHEET_URL.encode()).hexdigest(),
+        )):
+            return api_error("Look up your matric number again before confirming.", 403)
+        student = roster_student(matric_no)
+        if student is None or proof.get("record") != student_digest(student):
+            return api_error("The student record changed. Look up your matric number again.", 409)
+        full_name, department = student["full_name"], student["department"]
+    except (BadSignature, SignatureExpired):
+        return api_error("Your confirmation expired. Look up your matric number again.", 403)
+    except RosterConflict:
+        return api_error("This student record needs checking. Contact the course rep.", 409)
+    except (GSpreadException, OSError, ValueError):
+        logger.exception("Roster verification unavailable")
+        return api_error("Unable to verify your name right now. Please try again.", 503)
 
     try:
         with sheet_lock:
@@ -289,8 +364,7 @@ def submit():
                         return jsonify({
                             "status": "error",
                             "message": (
-                                "This matric number "
-                                "has already registered."
+                                "Attendance already recorded for this session."
                             )
                         }), 409
 
@@ -320,7 +394,9 @@ def submit():
 
         return jsonify({
             "status": "success",
-            "message": "Attendance recorded."
+            "message": "Attendance recorded. You are on the list.",
+            "student": student,
+            "session_label": SESSION_LABEL
         }), 200
 
     except (GSpreadException, OSError):

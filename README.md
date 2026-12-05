@@ -1,13 +1,16 @@
 # CyberSec Attendance
 
-Attendance registration for the Cybersecurity Department. Students submit their name, matriculation number, and department; the Flask backend saves each entry to Google Sheets.
+Attendance registration for the Cybersecurity Department. Students enter their matric number, confirm the name found in last year's roster, and record attendance for the current session in Google Sheets.
 
 [Live app](https://cybersec-attendance-e7cf.onrender.com/) | [GitLab](https://gitlab.com/avid_0/cybersec-attendance) | [GitHub](https://github.com/avid-exe/cybersec-attendance)
 
 ## How it works
 
-- Students register through a form that works on desktop and mobile.
-- Matriculation numbers are checked against existing entries to prevent duplicates.
+- Students look up their matric number in the `200L` roster and confirm their recorded name.
+- The server uses the roster's name and department; these fields cannot be replaced by the submission.
+- Each matric number can register once in the current attendance tab, `Sheet1`.
+- **Check attendance** returns only the matching student's record for the current session.
+- A warning asks students to confirm only their own record. This checks roster membership, not identity ownership.
 - Department representatives enter an access code to open the attendance sheet.
 - Records contain a serial number, full name, matriculation number, and department.
 
@@ -50,7 +53,9 @@ python -m pip install -r requirements.txt
 3. Save the key locally as `service-account.json` and share the spreadsheet with the service account's email address as an editor.
 4. Create a worksheet named `Sheet1`, or set `GOOGLE_WORKSHEET_NAME` to your worksheet's name.
 
-Reserve the first two rows for a title and column headers. The app reads student records from row three, in this order:
+Use separate tabs for the previous roster and the current attendance list. The `200L` roster has a title on row one and `Full Name`, `Matric No`, and `Department` headers on row two. The reader matches these headers rather than assuming the attendance column order. Identical duplicate roster entries are accepted; conflicting or incomplete matches require course-rep review.
+
+In `Sheet1`, reserve the first two rows for a title and column headers. The app reads student records from row three, in this order:
 
 | S/N | Full Name | Matric No | Department |
 | --- | --- | --- | --- |
@@ -64,6 +69,8 @@ Create a `.env` file in the project root:
 GOOGLE_CREDENTIALS_FILE=service-account.json
 GOOGLE_SHEET_URL=https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit
 GOOGLE_WORKSHEET_NAME=Sheet1
+ROSTER_WORKSHEET_NAME=200L
+ATTENDANCE_SESSION_LABEL=300 Level session
 FLASK_SECRET_KEY=replace-with-a-generated-secret
 ADMIN_PIN=replace-with-a-private-access-code
 COOKIE_SECURE=false
@@ -142,6 +149,16 @@ The home page should send HSTS and a CSP containing `object-src 'none'`. Without
 
 These public checks passed on 5 December 2026. Redis connectivity and the deployed proxy counts still need separate verification; a successful health check does not test Redis. Use the admin login flow to exercise the rate limiter, and check Render logs if it returns HTTP 503.
 
+## Session registration
+
+The app defaults to `ROSTER_WORKSHEET_NAME=200L` and `GOOGLE_WORKSHEET_NAME=Sheet1` in the configured spreadsheet. It never writes to the roster or clears existing attendance. Missing matric numbers and conflicting names direct students to the course rep.
+
+Name confirmations expire after ten minutes and are bound to the browser session and attendance worksheet. The server rechecks the roster before writing. Lookup and attendance-check endpoints require CSRF tokens, have per-IP limits, and return `Cache-Control: no-store`.
+
+For a new session, create a separate attendance tab with the same four-column layout, then change `GOOGLE_WORKSHEET_NAME` and `ATTENDANCE_SESSION_LABEL` and redeploy. Do not reuse or clear an old tab. Keep the roster tab separate. Duplicate checks and **Check attendance** always use the configured attendance tab.
+
+A known matric number reveals its matched name through lookup. Rate limits reduce guessing; this flow intentionally does not authenticate the student. Students must confirm only their own record.
+
 ## Access and records
 
 The app checks access codes on the server, expires admin sessions after two hours, validates CSRF tokens, and limits login and submission attempts. Duplicate checks apply across the selected worksheet, not to individual dates or sessions.
@@ -151,7 +168,9 @@ The access code protects the app's sheet-link and records endpoints. Google Shee
 | Method | Route | Purpose |
 | --- | --- | --- |
 | GET | `/` | Attendance form |
-| POST | `/submit` | Submit attendance |
+| POST | `/roster/lookup` | Find one roster record and issue a short-lived confirmation |
+| POST | `/submit` | Confirm the roster name and record attendance once |
+| POST | `/attendance/check` | Check one matric number in the current attendance tab |
 | POST | `/admin/login` | Verify the admin access code |
 | GET | `/admin/records` | Read records with an authenticated session |
 | POST | `/admin/logout` | End the admin session |
@@ -162,6 +181,7 @@ The access code protects the app's sheet-link and records endpoints. Google Shee
 ```text
 app.py                 Flask routes, validation, and Google Sheets access
 security.py            HTTP protections, proxy trust, and rate limiting
+roster.py              Read-only roster matching and conflict handling
 requirements.txt       Python dependencies
 templates/form.html    Attendance form and admin access dialog
 static/style.css       Page styles
