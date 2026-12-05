@@ -15,7 +15,7 @@ Built with Python, Flask, plain HTML/CSS/JavaScript, and the Google Sheets API. 
 
 ## Run locally
 
-You need Python 3.9 or later and a Google service account with editor access to an attendance spreadsheet.
+You need Python 3.10 or later and a Google service account with editor access to an attendance spreadsheet.
 
 ```bash
 git clone https://github.com/avid-exe/cybersec-attendance.git
@@ -96,7 +96,23 @@ Use these commands for a Python web service:
 
 Set the environment variables from the local setup in Render. Set `COOKIE_SECURE=true` for HTTPS and leave debug mode disabled. Supply the service-account key as `GOOGLE_CREDENTIALS_JSON` instead of a local file; this takes precedence over `GOOGLE_CREDENTIALS_FILE`.
 
-The submission lock and rate limits are stored in memory within each process. The command above uses one worker; multiple workers or instances need shared coordination to preserve those controls.
+### Rate limits and proxy settings
+
+Set `RATELIMIT_STORAGE_URI` to a Redis connection URL to share limits across workers and instances. On Render, create a Key Value instance in the same region and use its internal URL. Keep the URL in Render environment settings, not in this repository.
+
+Without this setting, limits remain in memory and the app logs a warning. Once Redis is configured, a Redis outage returns HTTP 503 for limited routes instead of silently bypassing limits. Limits remain 5 admin login attempts and 10 submissions per minute per client IP.
+
+`TRUSTED_PROXY_FOR` and `TRUSTED_PROXY_PROTO` default to `0`, which ignores forwarded IP and protocol headers. Set each to the verified number of trusted values supplied by your deployment's proxy chain. For example, `1` trusts the rightmost value when exactly one trusted proxy adds that header. Do not assume this example matches Render's full chain.
+
+Before enabling proxy trust, compare the request's forwarded header chain with a known client address in private Render logs or its shell. Confirm with a second client and a request containing a forged leftmost `X-Forwarded-For` value. The chosen address must remain the real client address. Do not expose a public diagnostic endpoint or log credentials/cookies. See [Flask's proxy guidance](https://flask.palletsprojects.com/en/stable/deploying/proxy_fix/) and [Render's edge protection guidance](https://render.com/articles/how-render-handles-ddos-attacks).
+
+The Google Sheets submission lock is still per-process. Keep one worker and one instance until duplicate prevention is coordinated across processes, even after enabling Redis rate limits.
+
+### HTTPS and private responses
+
+On Render (`RENDER=true`), secure cookies default to enabled; explicitly setting `COOKIE_SECURE=false` stops startup. The app sends `Strict-Transport-Security: max-age=31536000` on Render and on HTTPS responses elsewhere. Local HTTP development receives no HSTS header.
+
+All `/admin/` responses, including errors, use `Cache-Control: no-store`. The content security policy blocks object embeds with `object-src 'none'`.
 
 ## Access and records
 
@@ -117,12 +133,22 @@ The access code protects the app's sheet-link and records endpoints. Google Shee
 
 ```text
 app.py                 Flask routes, validation, and Google Sheets access
+security.py            HTTP protections, proxy trust, and rate limiting
 requirements.txt       Python dependencies
 templates/form.html    Attendance form and admin access dialog
 static/style.css       Page styles
 static/app.js          Form submission and admin interactions
 static/arc-cursor.js   Cursor effect
 ```
+
+## Tests
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
+
+Tests mock Google Sheets and use an in-process Redis emulator. They cover response headers, cookies, authenticated responses, rate limits shared between app instances, proxy-header spoofing, and Redis outages without touching student records.
 
 ## Contributing
 

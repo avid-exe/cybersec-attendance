@@ -1,11 +1,9 @@
 
 import os
 import json
-import time
 import secrets
 import logging
 from pathlib import Path
-from collections import defaultdict, deque
 from threading import Lock
 from datetime import timedelta
 from functools import wraps
@@ -22,6 +20,7 @@ from flask import (
     session,
 )
 from gspread.exceptions import GSpreadException
+from security import configure_security
 
 
 # ==========================================
@@ -59,9 +58,6 @@ app.secret_key = SECRET_KEY
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=(
-        os.getenv("COOKIE_SECURE", "false").lower() == "true"
-    ),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
     MAX_CONTENT_LENGTH=16 * 1024,
 )
@@ -70,8 +66,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 sheet_lock = Lock()
-rate_limit_lock = Lock()
-rate_limit_buckets = defaultdict(deque)
+limiter = configure_security(app)
 
 GOOGLE_SHEET_NAME = os.getenv(
     "GOOGLE_SHEET_NAME", "Attendance"
@@ -138,19 +133,6 @@ sheet = client.open_by_url(
 # SECURITY HELPERS
 # ==========================================
 
-def is_rate_limited(bucket_key, limit, window_seconds):
-    """Return True if bucket_key has exceeded limit requests in window_seconds."""
-    now = time.monotonic()
-    with rate_limit_lock:
-        timestamps = rate_limit_buckets[bucket_key]
-        while timestamps and now - timestamps[0] >= window_seconds:
-            timestamps.popleft()
-        if len(timestamps) >= limit:
-            return True
-        timestamps.append(now)
-        return False
-
-
 def get_csrf_token():
     """Return the active session CSRF token, creating one if absent."""
     token = session.get("csrf_token")
@@ -182,6 +164,7 @@ def add_security_headers(response):
     )
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
+        "object-src 'none'; "
         "style-src 'self' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
@@ -249,14 +232,8 @@ def index():
 # ==========================================
 
 @app.route("/submit", methods=["POST"])
+@limiter.limit("10 per minute")
 def submit():
-    client_ip = request.remote_addr or "unknown"
-    if is_rate_limited(f"submit:{client_ip}", limit=10, window_seconds=60):
-        return jsonify({
-            "status": "error",
-            "message": "Too many submissions. Wait a minute and try again."
-        }), 429
-
     if not verify_csrf_token():
         return jsonify({
             "status": "error",
@@ -363,14 +340,8 @@ def submit():
 # ==========================================
 
 @app.route("/admin/login", methods=["POST"])
+@limiter.limit("5 per minute")
 def admin_login():
-    client_ip = request.remote_addr or "unknown"
-    if is_rate_limited(f"admin_login:{client_ip}", limit=5, window_seconds=60):
-        return jsonify({
-            "status": "error",
-            "message": "Too many attempts. Wait a minute and try again."
-        }), 429
-
     if not verify_csrf_token():
         return jsonify({
             "status": "error",

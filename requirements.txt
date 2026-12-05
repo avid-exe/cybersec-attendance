@@ -1,5 +1,6 @@
 
 Flask==3.0.3
+Flask-Limiter[redis]==4.1.1
 gspread==6.0.1
 google-auth==2.35.0
 python-dotenv==1.0.1
