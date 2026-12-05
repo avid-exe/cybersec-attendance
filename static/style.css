@@ -37,6 +37,22 @@ body {
     padding: 0;
 }
 
+/* Use the site's feedback instead of the browser's blue tap overlay. */
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible) {
+    outline: none;
+}
+
 body {
     position: relative;
     min-height: 100vh;
