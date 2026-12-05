@@ -329,7 +329,7 @@ button {
     border-color: var(--hairline-strong);
 }
 
-.btn-secondary:active {
+.btn-secondary:active:not(:disabled) {
     transform: scale(0.97);
 }
 
@@ -466,7 +466,7 @@ button {
     background-color: var(--bg-raised);
 }
 
-.close-btn:active {
+.close-btn:active:not(:disabled) {
     transform: scale(0.97);
 }
 

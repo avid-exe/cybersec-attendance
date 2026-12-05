@@ -1,20 +1,20 @@
 # CyberSec Attendance
 
-Attendance registration for the Cybersecurity Department. Students enter their matric number, confirm the name found in last year's roster, and record attendance for the current session in Google Sheets.
+Attendance registration for the Cybersecurity Department. Students enter their matric number, confirm the name found in a configured student roster, and record attendance for the current session in Google Sheets.
 
-[Live app](https://cybersec-attendance-e7cf.onrender.com/) | [GitLab](https://gitlab.com/avid_0/cybersec-attendance) | [GitHub](https://github.com/avid-exe/cybersec-attendance)
+[GitHub repository](https://github.com/avid-exe/cybersec-attendance) | [Maintainer: avid-exe](https://github.com/avid-exe)
 
 ## How it works
 
-- Students look up their matric number in the `200L` roster and confirm their recorded name.
+- Students look up their matric number in the configured roster and confirm their recorded name.
 - The server uses the roster's name and department; these fields cannot be replaced by the submission.
-- Each matric number can register once in the current attendance tab, `Sheet1`.
+- Each matric number can register once in the configured current attendance tab.
 - **Check attendance** returns only the matching student's record for the current session.
 - A warning asks students to confirm only their own record. This checks roster membership, not identity ownership.
 - Department representatives enter an access code to open the attendance sheet.
 - Records contain a serial number, full name, matriculation number, and department.
 
-Built with Python, Flask, plain HTML/CSS/JavaScript, and the Google Sheets API. Hosted on Render.
+Built with Python, Flask, plain HTML/CSS/JavaScript, and the Google Sheets API. Includes deployment instructions for Render.
 
 ## Run locally
 
@@ -25,8 +25,6 @@ git clone https://github.com/avid-exe/cybersec-attendance.git
 cd cybersec-attendance
 python -m venv .venv
 ```
-
-To clone from GitLab instead, use `https://gitlab.com/avid_0/cybersec-attendance.git`. Both repositories contain the same app.
 
 Activate the environment on Windows:
 
@@ -51,11 +49,11 @@ python -m pip install -r requirements.txt
 1. Enable the Google Sheets API in your Google Cloud project.
 2. Create a service account and download its JSON key.
 3. Save the key locally as `service-account.json` and share the spreadsheet with the service account's email address as an editor.
-4. Create a worksheet named `Sheet1`, or set `GOOGLE_WORKSHEET_NAME` to your worksheet's name.
+4. Create separate `Roster` and `Attendance` tabs, or choose your own names and set both worksheet environment variables explicitly.
 
-Use separate tabs for the previous roster and the current attendance list. The `200L` roster has a title on row one and `Full Name`, `Matric No`, and `Department` headers on row two. The reader matches these headers rather than assuming the attendance column order. Identical duplicate roster entries are accepted; conflicting or incomplete matches require course-rep review.
+Use separate tabs for the previous roster and the current attendance list. The roster has a title on row one and `Full Name`, `Matric No`, and `Department` headers on row two. The reader matches these headers rather than assuming the attendance column order. Identical duplicate roster entries are accepted; conflicting or incomplete matches require course-rep review.
 
-In `Sheet1`, reserve the first two rows for a title and column headers. The app reads student records from row three, in this order:
+In the attendance tab, reserve the first two rows for a title and column headers. The app reads student records from row three, in this order:
 
 | S/N | Full Name | Matric No | Department |
 | --- | --- | --- | --- |
@@ -63,14 +61,14 @@ In `Sheet1`, reserve the first two rows for a title and column headers. The app 
 
 ### Configure the app
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root. These worksheet names are examples; create matching tabs or replace them with your own. Set the worksheet names and session label explicitly rather than relying on deployment-specific code defaults:
 
 ```dotenv
 GOOGLE_CREDENTIALS_FILE=service-account.json
 GOOGLE_SHEET_URL=https://docs.google.com/spreadsheets/d/YOUR_SPREADSHEET_ID/edit
-GOOGLE_WORKSHEET_NAME=Sheet1
-ROSTER_WORKSHEET_NAME=200L
-ATTENDANCE_SESSION_LABEL=300 Level session
+GOOGLE_WORKSHEET_NAME=Attendance
+ROSTER_WORKSHEET_NAME=Roster
+ATTENDANCE_SESSION_LABEL=Current session
 FLASK_SECRET_KEY=replace-with-a-generated-secret
 ADMIN_PIN=replace-with-a-private-access-code
 COOKIE_SECURE=false
@@ -99,7 +97,7 @@ Open [localhost:5000](http://localhost:5000). Redis is optional locally: `memory
 
 ## Deploy on Render
 
-Connect either repository to a Python web service and select the `main` branch. Use these commands:
+Connect your repository to a Python web service and select the `main` branch. Use these commands:
 
 | Setting | Value |
 | --- | --- |
@@ -134,24 +132,24 @@ The Google Sheets submission lock is still per-process. Keep one worker and one 
 
 On Render (`RENDER=true`), secure cookies default to enabled; explicitly setting `COOKIE_SECURE=false` stops startup. The app sends `Strict-Transport-Security: max-age=31536000` on Render and on HTTPS responses elsewhere. Local HTTP development receives no HSTS header.
 
-All `/admin/` responses, including errors, use `Cache-Control: no-store`. The content security policy blocks object embeds with `object-src 'none'`.
+Admin, roster lookup, attendance check, and submission responses use `Cache-Control: no-store`. The content security policy blocks object embeds with `object-src 'none'`.
 
 ### Check a deployment
 
-Open `/health` and confirm HTTP 200. From PowerShell, inspect the public response headers:
+Open `/health` and confirm HTTP 200. Replace `YOUR_SERVICE` below with your deployment hostname. From PowerShell, inspect the public response headers:
 
 ```powershell
-curl.exe -s -D - -o NUL https://cybersec-attendance-e7cf.onrender.com/
-curl.exe -s -D - -o NUL https://cybersec-attendance-e7cf.onrender.com/admin/records
+curl.exe -s -D - -o NUL https://YOUR_SERVICE.onrender.com/
+curl.exe -s -D - -o NUL https://YOUR_SERVICE.onrender.com/admin/records
 ```
 
 The home page should send HSTS and a CSP containing `object-src 'none'`. Without an admin session, `/admin/records` should return HTTP 401 and `Cache-Control: no-store`.
 
-These public checks passed on 5 December 2026. Redis connectivity and the deployed proxy counts still need separate verification; a successful health check does not test Redis. Use the admin login flow to exercise the rate limiter, and check Render logs if it returns HTTP 503.
+Verify Redis connectivity and trusted proxy counts separately; a successful health check does not test Redis. Use the admin login flow to exercise the rate limiter, and check Render logs if it returns HTTP 503.
 
 ## Session registration
 
-The app defaults to `ROSTER_WORKSHEET_NAME=200L` and `GOOGLE_WORKSHEET_NAME=Sheet1` in the configured spreadsheet. It never writes to the roster or clears existing attendance. Missing matric numbers and conflicting names direct students to the course rep.
+Configure `ROSTER_WORKSHEET_NAME` and `GOOGLE_WORKSHEET_NAME` to select distinct tabs in your spreadsheet. It never writes to the roster or clears existing attendance. Missing matric numbers and conflicting names direct students to the course rep.
 
 Name confirmations expire after ten minutes and are bound to the browser session and attendance worksheet. The server rechecks the roster before writing. Lookup and attendance-check endpoints require CSRF tokens, have per-IP limits, and return `Cache-Control: no-store`.
 
@@ -161,7 +159,7 @@ A known matric number reveals its matched name through lookup. Rate limits reduc
 
 ## Access and records
 
-The app checks access codes on the server, expires admin sessions after two hours, validates CSRF tokens, and limits login and submission attempts. Duplicate checks apply across the selected worksheet, not to individual dates or sessions.
+The app checks access codes on the server, uses Flask permanent sessions with a two-hour lifetime that refreshes on requests, validates CSRF tokens, and limits login and submission attempts. This is not an absolute two-hour authentication cutoff. Duplicate checks apply across the selected worksheet, not to individual dates or sessions.
 
 The access code protects the app's sheet-link and records endpoints. Google Sheets sharing settings control access to the spreadsheet itself; keep those permissions restricted to the people who should see student records.
 
@@ -181,7 +179,7 @@ The access code protects the app's sheet-link and records endpoints. Google Shee
 ```text
 app.py                 Flask routes, validation, and Google Sheets access
 security.py            HTTP protections, proxy trust, and rate limiting
-roster.py              Read-only roster matching and conflict handling
+roster.py               Read-only roster matching and conflict handling
 requirements.txt       Python dependencies
 templates/form.html    Attendance form and admin access dialog
 static/style.css       Page styles
@@ -200,6 +198,16 @@ Tests mock Google Sheets and use an in-process Redis emulator. They cover respon
 
 ## Contributing
 
-Open an issue or submit a pull request with a description of the change and how you checked it.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding standards, tests, and pull request guidance.
 
-Contact: [avid.jys@gmail.com](mailto:avid.jys@gmail.com)
+Maintained by [avid-exe](https://github.com/avid-exe).
+
+## Security
+
+Read [SECURITY.md](SECURITY.md) for private vulnerability reporting, student-data handling, and deployment responsibilities. Do not report unresolved vulnerabilities in public issues.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Taiwo David Afolabi (avid-exe). Third-party dependencies retain their own licenses.
