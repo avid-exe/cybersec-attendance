@@ -192,7 +192,7 @@
             checkResult.textContent = data.message || "Unable to check attendance.";
             if (response.ok && data.registered) {
                 const detail = document.createElement("p");
-                detail.textContent = `${data.student.full_name} Â· ${data.student.matric_no}`;
+                detail.textContent = `${data.student.full_name} \u00b7 ${data.student.matric_no}`;
                 checkResult.appendChild(detail);
             }
         } catch {
@@ -247,7 +247,7 @@
                 verified = { token: data.confirmation_token };
                 document.getElementById("student-name").textContent = data.student.full_name;
                 document.getElementById("student-details").textContent =
-                    `${data.student.matric_no} Â· ${data.student.department}`;
+                    `${data.student.matric_no} \u00b7 ${data.student.department}`;
                 confirmation.hidden = false;
                 document.getElementById("confirm-title").focus();
             }
@@ -260,7 +260,7 @@
             submitBtn.disabled = false;
             backBtn.disabled = false;
             matricInput.readOnly = verified !== null;
-            btnText.textContent = verified ? "Yes, this is me â€” record attendance" : "Find my name";
+            btnText.textContent = verified ? "Yes, this is me" : "Find my name";
         }
     });
 })();
