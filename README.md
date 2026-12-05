@@ -52,7 +52,7 @@ Reserve the first two rows for a title and column headers. The app reads student
 
 | S/N | Full Name | Matric No | Department |
 | --- | --- | --- | --- |
-| 1 | Example Student | CSC/2026/001 | CyberSecurity |
+| 1 | Example Student | 2024/0142 | CyberSecurity |
 
 ### Configure the app
 
