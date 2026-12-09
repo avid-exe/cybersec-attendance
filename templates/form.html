@@ -4,7 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>CyberSec Attendance</title>
+    {% set share_base = config['PUBLIC_SITE_URL'].rstrip('/') %}
+    <title>CyberSec Attendance | UNILESA Cybersecurity</title>
+    <meta name="description" content="Find your name, confirm your details, and record attendance for your Cybersecurity session. Check your attendance anytime.">
+    <link rel="canonical" href="{{ share_base }}/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CyberSec Attendance">
+    <meta property="og:title" content="CyberSec Attendance | UNILESA Cybersecurity">
+    <meta property="og:description" content="Find your name, confirm your details, and record attendance for your session. Check your attendance anytime.">
+    <meta property="og:url" content="{{ share_base }}/">
+    <meta property="og:image" content="{{ share_base }}/static/social-preview.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="CyberSec Attendance — Find your name. Confirm. You're on the list.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="CyberSec Attendance | UNILESA Cybersecurity">
+    <meta name="twitter:description" content="Find your name, confirm your details, and record attendance for your session.">
+    <meta name="twitter:image" content="{{ share_base }}/static/social-preview.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">

@@ -211,3 +211,13 @@ Read [SECURITY.md](SECURITY.md) for private vulnerability reporting, student-dat
 Licensed under the [MIT License](LICENSE).
 
 Copyright (c) 2026 Taiwo David Afolabi (avid-exe). Third-party dependencies retain their own licenses.
+
+## Link previews
+
+The home page includes Open Graph and social-card metadata with a PNG preview at
+`/static/social-preview.png`. On Render, the public base URL defaults to
+`RENDER_EXTERNAL_URL`. For a custom domain or another host, set `PUBLIC_SITE_URL`
+to your site's HTTPS origin, without a trailing path. Local development defaults
+to `http://127.0.0.1:5000`. Customize the preview text and image when adapting the
+project to another department. Messaging apps may cache previews or choose a
+different card layout.

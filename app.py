@@ -35,6 +35,9 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__)
+app.config["PUBLIC_SITE_URL"] = os.getenv(
+    "PUBLIC_SITE_URL", os.getenv("RENDER_EXTERNAL_URL", "http://127.0.0.1:5000")
+)
 
 SECRET_KEY = os.getenv("FLASK_SECRET_KEY")
 ADMIN_PIN = os.getenv("ADMIN_PIN")
