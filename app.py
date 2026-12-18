@@ -35,6 +35,7 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__)
+app.config["RENDER_GIT_COMMIT"] = os.getenv("RENDER_GIT_COMMIT")
 app.config["PUBLIC_SITE_URL"] = os.getenv(
     "PUBLIC_SITE_URL", os.getenv("RENDER_EXTERNAL_URL", "http://127.0.0.1:5000")
 )
@@ -509,10 +510,10 @@ def admin_logout():
 
 @app.route("/health", methods=["GET"])
 def health():
-    return jsonify({
-        "status": "ok",
-        "service": "cybersec-attendance"
-    }), 200
+    details = {"status": "ok", "service": "cybersec-attendance"}
+    if app.config["RENDER_GIT_COMMIT"]:
+        details["commit"] = app.config["RENDER_GIT_COMMIT"]
+    return jsonify(details), 200
 
 
 # ==========================================
